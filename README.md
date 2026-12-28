@@ -36,7 +36,7 @@ npm test
 npm run lint
 ```
 
-To release, run `npm version patch` (or `minor`, `major`) on `main`. It runs the checks, updates the version files, then pushes the commit and tag. GitHub Actions builds and publishes the release.
+Pushing to `main` releases automatically. The commit messages since the last tag pick the version: `fix:` or `perf:` is a patch, `feat:` a minor, and `!` (as in `feat!:`) a major. Other types, such as `docs:`, do not release.
 
 ## 한국어
 

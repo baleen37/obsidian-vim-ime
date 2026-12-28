@@ -2,8 +2,9 @@ name: Release
 
 on:
     push:
-        tags:
-            - '*.*.*'
+        branches: [main]
+
+concurrency: release
 
 jobs:
     release:
@@ -14,27 +15,52 @@ jobs:
             attestations: write
         steps:
             - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
             - uses: actions/setup-node@v7
               with:
                   node-version: 26
-
-            # Obsidian looks up the release by the version in manifest.json.
-            - name: Check that the tag matches manifest.json
-              run: test "$(jq -r .version manifest.json)" = "$GITHUB_REF_NAME"
 
             - run: npm ci
             - run: npm run lint
             - run: npm test
             - run: npm run build
 
+            # feat -> minor, fix or perf -> patch, "!" -> major, anything else -> no release.
+            - name: Pick the version bump
+              id: bump
+              run: |
+                  subjects=$(git log --format=%s "$(git describe --tags --abbrev=0)..HEAD")
+                  has() { grep -qE "^($1)(\([^)]*\))?$2:" <<< "$subjects"; }
+                  if has '[a-z]+' '!'; then level=major
+                  elif has 'feat' ''; then level=minor
+                  elif has 'fix|perf' ''; then level=patch
+                  else level=; fi
+                  echo "level=$level" | tee -a "$GITHUB_OUTPUT"
+
+            - name: Update the version files
+              if: steps.bump.outputs.level
+              id: version
+              run: |
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  npm version ${{ steps.bump.outputs.level }} -m '%s'
+                  echo "tag=$(jq -r .version manifest.json)" >> "$GITHUB_OUTPUT"
+
             - name: Attest build provenance
+              if: steps.bump.outputs.level
               uses: actions/attest@v4
               with:
                   subject-path: |
                       main.js
                       manifest.json
 
+            # A push made with GITHUB_TOKEN does not start this workflow again.
             - name: Publish release
+              if: steps.bump.outputs.level
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-              run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes main.js manifest.json
+                  TAG: ${{ steps.version.outputs.tag }}
+              run: |
+                  git push --follow-tags
+                  gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes main.js manifest.json
