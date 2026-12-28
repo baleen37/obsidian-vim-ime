@@ -11,9 +11,10 @@
 		"moduleResolution": "bundler",
 		"isolatedModules": true,
 		"skipLibCheck": true,
+		"types": ["node"],
 		"forceConsistentCasingInFileNames": true,
 		"allowSyntheticDefaultImports": true,
 		"lib": ["ES2021", "DOM"]
 	},
-	"include": ["src/**/*.ts", "tests/**/*.ts"]
+	"include": ["src/**/*.ts", "tests/**/*.ts", "eslint.config.mts"]
 }
