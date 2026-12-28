@@ -1,0 +1,34 @@
+{
+	"name": "obsidian-vim-ime",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Use Vim normal mode in Obsidian without switching off your input method",
+	"type": "module",
+	"license": "MIT",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"lint": "eslint .",
+		"test": "vitest run",
+		"preversion": "npm run lint && npm test && npm run build",
+		"version": "node version-bump.mjs && git add manifest.json versions.json",
+		"postversion": "git push --follow-tags"
+	},
+	"devDependencies": {
+		"@codemirror/state": "^6.7.6",
+		"@codemirror/view": "^6.43.13",
+		"@eslint/js": "^9.39.5",
+		"@replit/codemirror-vim": "^6.4.0",
+		"@types/node": "^22.20.8",
+		"esbuild": "^0.25.5",
+		"eslint": "^9.39.5",
+		"eslint-plugin-obsidianmd": "^0.6.0",
+		"globals": "^17.15.1",
+		"jiti": "^2.7.0",
+		"jsdom": "^26.1.0",
+		"obsidian": "^1.16.0",
+		"typescript": "^5.9.3",
+		"typescript-eslint": "^8.77.0",
+		"vitest": "^3.2.7"
+	}
+}

@@ -1,0 +1,40 @@
+name: Release
+
+on:
+    push:
+        tags:
+            - '*.*.*'
+
+jobs:
+    release:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            id-token: write
+            attestations: write
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+
+            # Obsidian looks up the release by the version in manifest.json.
+            - name: Check that the tag matches manifest.json
+              run: test "$(jq -r .version manifest.json)" = "$GITHUB_REF_NAME"
+
+            - run: npm ci
+            - run: npm run lint
+            - run: npm test
+            - run: npm run build
+
+            - name: Attest build provenance
+              uses: actions/attest@v4
+              with:
+                  subject-path: |
+                      main.js
+                      manifest.json
+
+            - name: Publish release
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes main.js manifest.json

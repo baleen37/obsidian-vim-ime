@@ -1,10 +1,10 @@
 {
-  "id": "vim-korean",
-  "name": "Vim Korean",
-  "version": "0.1.0",
-  "minAppVersion": "1.5.0",
-  "description": "Use Vim normal mode with the Korean input source on.",
-  "author": "baleen37",
-  "authorUrl": "https://github.com/baleen37",
-  "isDesktopOnly": true
+	"id": "vim-ime",
+	"name": "Vim IME",
+	"version": "0.1.0",
+	"minAppVersion": "1.5.0",
+	"description": "Use Vim normal mode without switching off your input method. Korean keys act as the Latin keys at the same position.",
+	"author": "baleen37",
+	"authorUrl": "https://github.com/baleen37",
+	"isDesktopOnly": true
 }

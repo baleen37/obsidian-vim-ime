@@ -1,37 +1,52 @@
-# Vim Korean
+# Vim IME
 
-한글 입력 상태 그대로 Obsidian Vim normal 모드를 쓰게 해 주는 플러그인입니다. `ㅐ`는 `o`, `ㅓ`는 `j`로 동작합니다.
+Use Obsidian's Vim normal mode without switching off your input method. With Korean on, `ㅐ` acts as `o` and `ㅓ` as `j`.
 
-한/영을 자동으로 바꾸지 않습니다. `ㅐ`로 새 줄을 열면 바로 한글을 이어서 칠 수 있습니다.
+The input source is never changed, so you can press `ㅐ` to open a line and keep typing in Korean.
 
-## 설치
+[한국어 설명](#한국어)
 
-### BRAT
+## Install
 
-1. Obsidian에서 [BRAT](https://github.com/TfTHacker/obsidian42-brat)를 설치합니다.
-2. BRAT 설정의 **Add beta plugin**에 `baleen37/obsidian-vim-korean`을 넣습니다.
+With [BRAT](https://github.com/TfTHacker/obsidian42-brat): **Add beta plugin** → `baleen37/obsidian-vim-ime`.
 
-### 직접 설치
+By hand: download `main.js` and `manifest.json` from the [latest release](https://github.com/baleen37/obsidian-vim-ime/releases/latest) into `<vault>/.obsidian/plugins/vim-ime/`, then turn on **Vim IME** in **Settings → Community plugins**.
 
-1. [최신 릴리즈](https://github.com/baleen37/obsidian-vim-korean/releases/latest)에서 `main.js`와 `manifest.json`을 받습니다.
-2. vault의 `.obsidian/plugins/vim-korean/`에 넣습니다.
-3. 설정 → Community plugins에서 **Vim Korean**을 켭니다.
+**Settings → Editor → Vim key bindings** must be on. The plugin has no settings of its own.
 
-설정 → Editor → **Vim key bindings**가 켜져 있어야 합니다. 플러그인 자체 설정은 없습니다.
+## How it works
 
-## 동작 원리
+An input method composes text only in editable elements. Outside insert mode the plugin makes the editor non-editable, so keys arrive uncomposed, and resends non-Latin letters as the Latin key at the same position. Making the editor non-editable is the workaround described on the [CodeMirror forum](https://discuss.codemirror.net/t/handling-ime-input-method-editor-correctly-in-vim-command-mode/8829).
 
-입력기는 편집 가능한 요소에서만 글자를 조합합니다. 그래서 insert 모드가 아닐 때는 에디터를 편집 불가로 바꿔 조합을 막고, 눌린 한글 키를 같은 자리의 영문 키로 바꿔 Vim에 넘깁니다.
+It uses no network and reads or writes no files. It relies on Obsidian's built-in Vim adapter, which is not a public API.
 
-편집을 막는 방법은 [CodeMirror 포럼 글](https://discuss.codemirror.net/t/handling-ime-input-method-editor-correctly-in-vim-command-mode/8829)에 나온 우회법과 같습니다.
+## Limitations
 
-## 알려진 한계
+- Tested only with the macOS Korean 2-Set input source. Japanese, Chinese, other layouts, Windows and Linux should work the same way but are untested.
+- Letters are matched by QWERTY position.
+- `f`, `t` and `r` cannot take a Korean character. Searching with `/한글` works.
+- Typing Korean in replace mode (`R`) leaves a stray letter: `가` becomes `ㄱ가`.
 
-- macOS 기본 두벌식에서만 테스트했습니다(Obsidian 1.16.2). Windows와 Linux는 확인하지 않았습니다.
-- 두벌식 등 QWERTY 자리를 쓰는 자판 기준입니다.
-- `f`, `t`, `r` 뒤에 한글 글자를 지정할 수 없습니다. `/한글` 검색은 됩니다.
-- `R`(덮어쓰기) 모드에서 한글을 치면 조합 중인 자모가 남습니다. `가` → `ㄱ가`
+## Development
+
+```bash
+npm ci
+npm run dev    # rebuild on change
+npm test
+npm run lint
+```
+
+To release, run `npm version patch` (or `minor`, `major`) on `main`. It runs the checks, updates the version files, then pushes the commit and tag. GitHub Actions builds and publishes the release.
+
+## 한국어
+
+한글 입력 상태 그대로 Vim normal 모드를 쓰게 해 주는 플러그인입니다. `ㅐ`는 `o`, `ㅓ`는 `j`로 동작합니다. 한/영을 바꾸지 않으므로 `ㅐ`로 새 줄을 열고 바로 한글을 칠 수 있습니다.
+
+1. [BRAT](https://github.com/TfTHacker/obsidian42-brat)의 **Add beta plugin**에 `baleen37/obsidian-vim-ime`을 넣습니다.
+2. 설정 → 편집기에서 **Vim 키 바인딩**을 켭니다.
+
+macOS 두벌식에서만 테스트했습니다. `f`, `t`, `r` 뒤에는 한글을 지정할 수 없고, `R` 모드에서 `가`를 치면 `ㄱ가`로 찍힙니다.
 
 ## License
 
-MIT
+[MIT](LICENSE)
