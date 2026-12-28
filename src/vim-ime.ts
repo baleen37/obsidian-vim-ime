@@ -43,6 +43,9 @@ const notEditable = Prec.highest([
 	EditorView.editable.of(false),
 	// Obsidian sets this attribute itself, which outranks the facet.
 	EditorView.contentAttributes.of({ contenteditable: 'false' }),
+	// Obsidian lets text be selected only in editable elements. Without this, visual mode
+	// shows no selection and text cannot be selected with the mouse or copied.
+	EditorView.theme({ '& .cm-content': { userSelect: 'text' } }),
 ]);
 
 class VimIme {

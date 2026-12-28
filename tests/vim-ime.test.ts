@@ -67,6 +67,14 @@ describe('editor', () => {
 		expect(editable()).toBe('true');
 	});
 
+	it('keeps text selectable while it is not editable', () => {
+		const style = document.head.appendChild(document.createElement('style'));
+		style.textContent = 'body { user-select: none }';
+		expect(editable()).toBe('false');
+		expect(getComputedStyle(view.contentDOM).getPropertyValue('user-select')).toBe('text');
+		style.remove();
+	});
+
 	it('leaves insert mode when the IME swallows Escape', async () => {
 		await press('ㅑ', 'KeyI');
 		await press('Process', 'Escape', { keyCode: 229, isComposing: true });
