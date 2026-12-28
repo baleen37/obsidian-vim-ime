@@ -1,7 +1,7 @@
 {
 	"id": "vim-ime",
 	"name": "Vim IME",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"minAppVersion": "1.5.0",
 	"description": "Use Vim normal mode without switching off your input method. Korean keys act as the Latin keys at the same position.",
 	"author": "baleen37",
