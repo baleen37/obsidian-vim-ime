@@ -2,10 +2,10 @@
 import { EditorView } from '@codemirror/view';
 import { Vim, vim } from '@replit/codemirror-vim';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { latinKey, vimIme, type LeaveInsertMode } from '../src/vim-ime';
+import { latinExCommand } from '../src/hangul';
+import { latinKey, vimIme, type VimApi } from '../src/vim-ime';
 
 const wait = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
-const leave: LeaveInsertMode = (cm) => Vim.handleKey(cm as never, '<Esc>', 'user');
 
 // jsdom has no layout, and CodeMirror measures the cursor.
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
@@ -36,11 +36,27 @@ describe('latinKey', () => {
 	});
 });
 
+describe('latinExCommand', () => {
+	it.each([
+		['ㅈ', 'w'],
+		['ㄴㅐㄳ', 'sort'],
+		['내ㄱㅅ', 'sort'],
+		['ㅜㅐㅚ', 'nohl'],
+		['%ㄴ/한글/글/', '%s/한글/글/'],
+		['2,4ㅇ', '2,4d'],
+		["'<,'>ㅇ", "'<,'>d"],
+		['s/한/글/', 's/한/글/'],
+		['w', 'w'],
+	])('%s is %s', (typed, want) => {
+		expect(latinExCommand(typed)).toBe(want);
+	});
+});
+
 describe('editor', () => {
 	beforeEach(async () => {
 		view = new EditorView({
 			doc: 'one\ntwo\nthree',
-			extensions: [vim(), vimIme(leave)],
+			extensions: [vim(), vimIme(() => Vim as unknown as VimApi)],
 			parent: document.body,
 		});
 		await wait();

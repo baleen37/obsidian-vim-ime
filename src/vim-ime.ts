@@ -1,5 +1,6 @@
 import { Compartment, Prec, type Extension } from '@codemirror/state';
-import { EditorView, ViewPlugin } from '@codemirror/view';
+import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { latinExCommand } from './hangul';
 
 // Lets Vim normal mode be driven while an IME is on (with Korean on, ㅐ acts as o).
 //
@@ -9,13 +10,30 @@ import { EditorView, ViewPlugin } from '@codemirror/view';
 
 // The parts of the Vim adapter used here. Obsidian does not publish types for it.
 interface VimAdapter {
-	state: { vim?: { insertMode?: boolean } | null };
+	state: { vim?: { insertMode?: boolean } | null; overwrite?: boolean };
 	on(event: 'vim-mode-change', handler: () => void): void;
 	off(event: 'vim-mode-change', handler: () => void): void;
 }
 type VimView = EditorView & { cm?: VimAdapter };
 
-export type LeaveInsertMode = (cm: VimAdapter) => void;
+// What Vim recorded in insert mode, for `.` and macros.
+interface InsertRecord {
+	changes: unknown[];
+	maybeReset?: boolean;
+}
+export interface VimApi {
+	handleKey(cm: VimAdapter, key: string): unknown;
+	getVimGlobalState_?(): { macroModeState: { lastInsertModeChanges: InsertRecord } };
+}
+
+// Text typed through the IME without a break. Vim records every step of a composition
+// (ㅎ, 하, 한), so the steps are replaced with the text they ended up as.
+interface Run {
+	from: number;
+	text: string;
+	before: unknown[];
+	stale: boolean;
+}
 
 type Key = Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey'>;
 
@@ -51,24 +69,79 @@ const notEditable = Prec.highest([
 class VimIme {
 	private cm: VimAdapter | undefined;
 	private destroyed = false;
+	private run: Run | undefined;
 
 	constructor(
 		private readonly view: VimView,
-		private readonly leaveInsertMode: LeaveInsertMode,
+		private readonly getVim: () => VimApi | undefined,
 	) {
 		view.contentDOM.addEventListener('keydown', this.onKeydown, true);
+		view.dom.addEventListener('keydown', this.onPromptKeydown, true);
 		// The Vim adapter is not on the view yet while plugins are being created.
 		window.setTimeout(this.attach, 0);
 	}
 
-	update() {
+	update(update: ViewUpdate) {
 		if (this.view.cm !== this.cm) window.setTimeout(this.attach, 0);
+		if (update.docChanged) this.trackRun(update);
+		else if (update.selectionSet && !this.view.compositionStarted) this.endRun();
+	}
+
+	// Runs before Vim records the same update.
+	private trackRun(update: ViewUpdate) {
+		const record = this.getVim()?.getVimGlobalState_?.().macroModeState.lastInsertModeChanges;
+		if (!record || !this.cm?.state.vim?.insertMode || this.cm.state.overwrite) {
+			this.run = undefined;
+			return;
+		}
+		let change: { from: number; to: number; text: string } | undefined;
+		// With several cursors Vim records the first change only.
+		update.changes.iterChanges((from, to, _fromB, _toB, text) => {
+			change ??= { from, to, text: text.toString() };
+		}, true);
+		if (!change) return;
+		const { from, to, text } = change;
+
+		let run = this.run;
+		const inside = run && from >= run.from && to <= run.from + run.text.length;
+		// The last step of a composition can arrive after it has ended.
+		if (!inside || !(this.view.compositionStarted || (text && to > from))) {
+			this.endRun();
+			if (!this.view.compositionStarted) return;
+			run = {
+				from,
+				text,
+				before: record.maybeReset ? [] : record.changes.slice(),
+				stale: true,
+			};
+			this.run = run;
+		} else if (run) {
+			run.text = run.text.slice(0, from - run.from) + text + run.text.slice(to - run.from);
+			run.stale = true;
+		}
+		queueMicrotask(this.fixRecord);
+	}
+
+	private readonly fixRecord = () => {
+		const run = this.run;
+		if (!run?.stale) return;
+		run.stale = false;
+		const record = this.getVim()?.getVimGlobalState_?.().macroModeState.lastInsertModeChanges;
+		if (!record) return;
+		record.changes = run.text ? [...run.before, run.text] : run.before.slice();
+		record.maybeReset = false;
+	};
+
+	private endRun() {
+		this.fixRecord();
+		this.run = undefined;
 	}
 
 	destroy() {
 		this.destroyed = true;
 		this.cm?.off('vim-mode-change', this.onModeChange);
 		this.view.contentDOM.removeEventListener('keydown', this.onKeydown, true);
+		this.view.dom.removeEventListener('keydown', this.onPromptKeydown, true);
 	}
 
 	private readonly attach = () => {
@@ -89,6 +162,14 @@ class VimIme {
 		this.view.dispatch({ effects: editable.reconfigure(want ? [] : notEditable) });
 	};
 
+	// :ㅈ runs :w. Search prompts are left alone, since Hangul is a valid thing to search for.
+	private readonly onPromptKeydown = (ev: KeyboardEvent) => {
+		const input = ev.target as HTMLInputElement;
+		if (ev.key !== 'Enter' || isComposing(ev) || !input.matches('.cm-vim-panel input')) return;
+		if (input.parentElement?.textContent !== ':') return;
+		input.value = latinExCommand(input.value);
+	};
+
 	private readonly onKeydown = (ev: KeyboardEvent) => {
 		const vim = this.cm?.state.vim;
 		if (!vim) return;
@@ -97,7 +178,7 @@ class VimIme {
 			// While composing, the IME uses Escape to finish the text and Vim never sees it.
 			if (isEscape(ev) && isComposing(ev)) {
 				window.setTimeout(() => {
-					if (this.cm?.state.vim?.insertMode) this.leaveInsertMode(this.cm);
+					if (this.cm?.state.vim?.insertMode) this.getVim()?.handleKey(this.cm, '<Esc>');
 				}, 10);
 			}
 			return;
@@ -124,11 +205,12 @@ class VimIme {
 	};
 }
 
-export function vimIme(leaveInsertMode: LeaveInsertMode): Extension {
+export function vimIme(getVim: () => VimApi | undefined): Extension {
 	return [
 		editable.of([]),
 		// Keeps the editor focusable while it is not editable.
 		EditorView.contentAttributes.of({ tabindex: '0' }),
-		ViewPlugin.define((view) => new VimIme(view, leaveInsertMode)),
+		// Has to see each change before Vim does.
+		Prec.highest(ViewPlugin.define((view) => new VimIme(view, getVim))),
 	];
 }
