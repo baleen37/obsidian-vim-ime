@@ -1,0 +1,10 @@
+{
+  "id": "vim-korean",
+  "name": "Vim Korean",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Use Vim normal mode with the Korean input source on.",
+  "author": "baleen37",
+  "authorUrl": "https://github.com/baleen37",
+  "isDesktopOnly": true
+}
